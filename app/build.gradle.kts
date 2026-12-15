@@ -2,14 +2,24 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
 }
 
-val geminiLocalProperties = Properties()
+val drishtiLocalProperties = Properties()
 rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use {
-    geminiLocalProperties.load(it)
+    drishtiLocalProperties.load(it)
 }
-val geminiApiKey = geminiLocalProperties.getProperty("geminiApiKey", "").trim()
-val geminiApiKeyLiteral = "\"${geminiApiKey.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "").replace("\r", "")}\""
+val geminiProxyUrl = drishtiLocalProperties.getProperty("geminiProxyUrl", "").trim()
+val geminiProxyUrlLiteral = "\"${geminiProxyUrl.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "").replace("\r", "")}\""
+val releaseStoreFile = drishtiLocalProperties.getProperty("releaseStoreFile", "").trim()
+val releaseStorePassword = drishtiLocalProperties.getProperty("releaseStorePassword", "")
+val releaseKeyAlias = drishtiLocalProperties.getProperty("releaseKeyAlias", "").trim()
+val releaseKeyPassword = drishtiLocalProperties.getProperty("releaseKeyPassword", "")
+val hasReleaseSigning = releaseStoreFile.isNotEmpty() &&
+    file(releaseStoreFile).isFile &&
+    releaseStorePassword.isNotEmpty() &&
+    releaseKeyAlias.isNotEmpty() &&
+    releaseKeyPassword.isNotEmpty()
 
 android {
     namespace = "com.example.drishtijava"
@@ -27,19 +37,32 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "GEMINI_API_KEY", "\"\"")
+        buildConfigField("String", "GEMINI_PROXY_URL", geminiProxyUrlLiteral)
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
     }
 
     buildFeatures {
         buildConfig = true
+        compose = true
     }
 
     buildTypes {
         debug {
-            buildConfigField("String", "GEMINI_API_KEY", geminiApiKeyLiteral)
         }
         release {
-            buildConfigField("String", "GEMINI_API_KEY", "\"\"")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             optimization {
                 enable = false
             }
@@ -55,20 +78,38 @@ android {
 }
 
 dependencies {
+    implementation(platform(libs.compose.bom))
+    androidTestImplementation(platform(libs.compose.bom))
+
     implementation(libs.activity.ktx)
+    implementation(libs.activity.compose)
     implementation(libs.appcompat)
-    implementation(libs.constraintlayout)
     implementation(libs.material)
+
+    implementation(libs.compose.ui)
+    implementation(libs.compose.ui.graphics)
+    implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.material.icons.extended)
+    debugImplementation(libs.compose.ui.tooling)
+
+    implementation(libs.lifecycle.service)
+    implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.lifecycle.viewmodel.compose)
+    implementation(libs.navigation.compose)
+    implementation(libs.kotlinx.coroutines.android)
+
     implementation(libs.camera.core)
     implementation(libs.camera.camera2)
     implementation(libs.camera.lifecycle)
     implementation(libs.camera.view)
-    implementation(libs.lifecycle.service)
     implementation(libs.litert)
     implementation(libs.litert.gpu)
     implementation(libs.litert.gpu.api)
     implementation(libs.mlkit.face.detection)
+
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.espresso.core)
     androidTestImplementation(libs.ext.junit)
 }

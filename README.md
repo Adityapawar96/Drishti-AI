@@ -35,15 +35,9 @@ On macOS or Linux:
 
 The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
-### Optional Gemini setup
+### Gemini scene descriptions
 
-Scene descriptions are disabled unless a Gemini API key is supplied in the ignored, local `local.properties` file:
-
-```properties
-geminiApiKey=YOUR_KEY
-```
-
-The debug build embeds this value in the APK, where it can be extracted. Use only a personal development key, and do not share an APK built with that key. The release build currently has no Gemini key configured; a distributed build should call Gemini through a backend or another managed setup that does not expose a secret in the app.
+On-demand scene descriptions call a rate-limited backend proxy ([proxy/cloudflare-worker](proxy/cloudflare-worker/README.md)) so no Gemini API key exists inside the APK and any device installing the APK works without Play Store attestation. Set `geminiProxyUrl=https://your-worker.workers.dev/describe` in `local.properties` before building.
 
 ## Tests
 

@@ -41,26 +41,6 @@
             android:name=".DrishtiService"
             android:exported="false"
             android:foregroundServiceType="camera" />
-        <activity
-            android:name=".face.KnownPeopleActivity"
-            android:exported="false"
-            android:label="Known people"
-            android:screenOrientation="portrait" />
-        <activity
-            android:name=".SettingsActivity"
-            android:exported="false"
-            android:label="Settings"
-            android:screenOrientation="portrait" />
-        <activity
-            android:name=".HapticTestActivity"
-            android:exported="false"
-            android:label="Test haptics"
-            android:screenOrientation="portrait" />
-        <activity
-            android:name=".face.FaceEnrollmentActivity"
-            android:exported="false"
-            android:label="Enroll a person"
-            android:screenOrientation="portrait" />
     </application>
 
 </manifest>

@@ -1,0 +1,14 @@
+{
+  "name": "drishti-gemini-proxy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Rate-limited Cloudflare Worker proxy for Drishti AI scene descriptions",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "secret": "wrangler secret put GEMINI_API_KEY"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

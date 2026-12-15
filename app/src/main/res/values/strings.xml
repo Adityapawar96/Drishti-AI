@@ -1,11 +1,11 @@
 <resources>
-    <string name="app_name">DrishtiJava</string>
+    <string name="app_name">Drishti AI</string>
     <string name="setup_instructions_bubble_description">Open phone placement instructions</string>
     <string name="camera_setup_title">Phone setup</string>
     <string name="camera_setup_step_indicator">Step %1$d of 3</string>
-    <string name="camera_setup_step_1">Put your phone in your upper pocket with the back camera facing forward.</string>
-    <string name="camera_setup_step_2">Place a small object (like folded paper) behind the right side of the phone to tilt the camera straight ahead.</string>
-    <string name="camera_setup_step_3">Tap your phone screen three times to activate Gemini scene analysis.</string>
+    <string name="camera_setup_step_1">Hold phone in upper pocket with back camera facing forward.</string>
+    <string name="camera_setup_step_2">Place folded paper behind the right edge to aim straight ahead.</string>
+    <string name="camera_setup_step_3">Tap the screen 3 times for Gemini scene description.</string>
     <string name="camera_setup_image_1_description">Illustration of a phone in an upper pocket with its back camera facing forward.</string>
     <string name="camera_setup_image_2_description">Illustration of folded paper behind the right side of the phone to tilt the camera straight ahead.</string>
     <string name="camera_setup_image_3_description">Illustration showing three taps on the phone screen to activate Gemini scene analysis.</string>
@@ -226,4 +226,51 @@
     <string name="pattern_gemini_error">Gemini error</string>
     <string name="pattern_mode_object">Object mode</string>
     <string name="pattern_mode_road">Road mode</string>
+
+    <!-- Compose UI additions -->
+    <string name="dynamic_color">Dynamic color</string>
+    <string name="dynamic_color_summary">Use wallpaper-based Material You colors on Android 12 and newer</string>
+    <string name="dynamic_color_state_on">Dynamic color is on. Double tap to use Drishti brand colors.</string>
+    <string name="dynamic_color_state_off">Dynamic color is off. Double tap to use wallpaper colors.</string>
+    <string name="torch_toggle_on">Turn torch off</string>
+    <string name="torch_toggle_off">Turn torch on</string>
+    <string name="torch_unavailable_short">No flash</string>
+    <string name="torch_label_on">Torch on</string>
+    <string name="torch_label_off">Torch off</string>
+    <string name="gemini_sheet_title">Scene description</string>
+    <string name="gemini_analyzing_status">Analyzing camera view with Gemini…</string>
+    <string name="gemini_retry">Try again</string>
+    <string name="model_chip_objects">Objects</string>
+    <string name="model_chip_road">Road</string>
+    <string name="model_chip_loading">Loading…</string>
+    <string name="battery_chip_value">%1$d%%</string>
+    <string name="thermal_normal">Cool</string>
+    <string name="thermal_warm">Warm</string>
+    <string name="thermal_hot">Hot</string>
+    <string name="camera_status_chip_description">Model %1$s, %2$s, battery %3$d percent, temperature %4$s</string>
+    <string name="detection_mode_group_description">Detection mode</string>
+    <string name="setup_instructions_step_dot">%1$s</string>
+    <string name="previous_step">Back</string>
+    <string name="next_step">Next</string>
+    <string name="gemini_capturing_status">Capturing one camera image for Gemini…</string>
+    <string name="camera_permission_title">Camera access needed</string>
+    <string name="grant_camera_permission">Allow camera</string>
+    <string name="open_app_settings">App settings</string>
+    <string name="brightness_min_label">0 (Very dark)</string>
+    <string name="brightness_max_label">255 (Bright)</string>
+    <string name="reset_default_threshold">Reset (15)</string>
+    <string name="known_people_empty_title">No saved faces yet</string>
+    <string name="known_people_empty_body">Add someone above to recognize them offline when they appear in Objects mode.</string>
+    <string name="person_removed_snackbar">Removed %1$s</string>
+    <string name="haptic_settings_summary">Intensity: %1$s · %2$s</string>
+    <string name="haptic_all_alerts">All alerts</string>
+    <string name="pattern_desc_urgent_obstacle">Three rapid heavy pulses</string>
+    <string name="pattern_desc_obstacle_near">Single firm pulse scaled by proximity</string>
+    <string name="pattern_desc_pothole">Double sharp road warning pulse</string>
+    <string name="pattern_desc_known_person">Two short taps followed by a long pulse</string>
+    <string name="pattern_desc_gemini_started">Short light tap</string>
+    <string name="pattern_desc_gemini_done">Two light confirmation taps</string>
+    <string name="pattern_desc_gemini_error">Single long alert pulse</string>
+    <string name="pattern_desc_mode_object">Single subtle mode pulse</string>
+    <string name="pattern_desc_mode_road">Double subtle mode pulse</string>
 </resources>

@@ -19,3 +19,9 @@ __pycache__/
 local.properties
 *.iml
 DrishtiColabBundle.zip
+*.jks
+*.keystore
+*.p12
+*.pepk
+# Unused local Firebase config:
+/app/google-services.json
