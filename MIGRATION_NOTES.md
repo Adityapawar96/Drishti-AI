@@ -6,7 +6,7 @@
 - **AGP & Kotlin**: Kept AGP `9.2.1` (built-in Kotlin `2.2.10`) and added the `org.jetbrains.kotlin.plugin.compose` compiler plugin in `gradle/libs.versions.toml`, `build.gradle.kts`, and `app/build.gradle.kts`.
 - **Compose & Lifecycle**: Added Compose BOM (`2025.12.01`), `material3`, `ui`, `ui-graphics`, `ui-tooling-preview`, `material-icons-extended`, `activity-compose`, `lifecycle-runtime-compose`, `lifecycle-viewmodel-compose`, `navigation-compose`, and `kotlinx-coroutines-android`.
 - **Removed**: `androidx.constraintlayout` and legacy XML layouts, color state lists, and View-only drawable shapes.
-- **Preserved**: CameraX `1.6.2`, LiteRT `1.4.2` (CPU/GPU), ML Kit Face Detection `16.1.7`, and all TFLite/license assets. Gemini scene analysis was subsequently migrated from `local.properties` / `BuildConfig` keys to Firebase AI Logic + App Check (see `FIREBASE_AI_MIGRATION.md`).
+- **Preserved**: CameraX `1.6.2`, LiteRT `1.4.2` (CPU/GPU), ML Kit Face Detection `16.1.7`, and all TFLite/license assets. Gemini scene analysis was subsequently moved from `local.properties` API keys to a rate-limited Cloudflare Worker proxy (`proxy/cloudflare-worker/`), keeping all secrets off the APK.
 
 ### Non-UI Pipeline Converted to Kotlin
 - **Core & Settings**: `AppSettings.kt`, `AppTheme.kt`, `Detection.kt`, `SpeechLanguage.kt`, `SpeechLocalizer.kt`, `SpeechAlertArbiter.kt`, `HapticPattern.kt`, `HapticAlertPolicy.kt`, `DrishtiServiceState.kt`. Existing `SharedPreferences` (`camera_preferences`) keys were preserved with zero migration loss, adding `dynamic_color_enabled` for optional Material You colors.
