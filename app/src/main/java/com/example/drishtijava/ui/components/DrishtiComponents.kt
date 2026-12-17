@@ -12,10 +12,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -34,7 +36,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.drishtijava.ui.theme.ComponentShapes
 import com.example.drishtijava.ui.theme.LocalDrishtiSpacing
 
 @Composable
@@ -57,7 +61,7 @@ fun DrishtiResponsiveContainer(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DrishtiTopBar(
     title: String,
@@ -72,6 +76,7 @@ fun DrishtiTopBar(
         title = {
             Text(
                 text = title,
+                fontWeight = FontWeight.Bold,
                 modifier = Modifier.semantics { heading() }
             )
         },
@@ -79,13 +84,15 @@ fun DrishtiTopBar(
             if (navigationIcon != null && onNavigationClick != null) {
                 FilledTonalIconButton(
                     onClick = onNavigationClick,
+                    shapes = IconButtonDefaults.shapes(),
                     colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                     ),
                     modifier = Modifier
                         .padding(start = spacing.sm)
                         .size(spacing.minTouchTarget)
+                        .focusOutline(CircleShape)
                         .semantics {
                             if (navigationContentDescription != null) {
                                 contentDescription = navigationContentDescription
@@ -113,10 +120,10 @@ fun DrishtiSectionHeading(
     val spacing = LocalDrishtiSpacing.current
     Text(
         text = text,
-        style = MaterialTheme.typography.titleSmall,
+        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
         color = MaterialTheme.colorScheme.primary,
         modifier = modifier
-            .padding(horizontal = spacing.xs)
+            .padding(horizontal = spacing.lg)
             .semantics { heading() }
     )
 }
@@ -124,18 +131,20 @@ fun DrishtiSectionHeading(
 @Composable
 fun DrishtiSectionCard(
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    ElevatedCard(
+    Card(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.elevatedCardColors(containerColor = containerColor)
+        shape = ComponentShapes.CardShape,
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         content()
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DrishtiTonalButton(
     onClick: () -> Unit,
@@ -159,11 +168,15 @@ fun DrishtiTonalButton(
     FilledTonalButton(
         onClick = onClick,
         enabled = enabled,
-        shape = MaterialTheme.shapes.medium,
+        shapes = ButtonDefaults.shapes(),
         colors = colors,
         border = BorderStroke(
             width = 1.dp,
-            color = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+            color = if (highlighted) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+            }
         ),
         modifier = modifier
             .fillMaxWidth()
@@ -172,6 +185,7 @@ fun DrishtiTonalButton(
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DrishtiOutlinedButton(
     onClick: () -> Unit,
@@ -183,7 +197,7 @@ fun DrishtiOutlinedButton(
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        shape = MaterialTheme.shapes.medium,
+        shapes = ButtonDefaults.shapes(),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
             .fillMaxWidth()
@@ -203,7 +217,7 @@ fun DrishtiEmptyStateCard(
     val spacing = LocalDrishtiSpacing.current
     DrishtiSectionCard(
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
         Column(
             modifier = Modifier

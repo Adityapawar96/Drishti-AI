@@ -1,17 +1,29 @@
 package com.example.drishtijava.ui.haptics
 
 import android.content.res.Configuration
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -27,26 +39,36 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.example.drishtijava.AppSettings
 import com.example.drishtijava.HapticPattern
 import com.example.drishtijava.R
+import com.example.drishtijava.ui.components.CollapsingTopAppBar
 import com.example.drishtijava.ui.components.DrishtiOutlinedButton
 import com.example.drishtijava.ui.components.DrishtiResponsiveContainer
 import com.example.drishtijava.ui.components.DrishtiSectionCard
-import com.example.drishtijava.ui.components.DrishtiTonalButton
-import com.example.drishtijava.ui.components.DrishtiTopBar
+import com.example.drishtijava.ui.components.DynamicNotificationPill
+import com.example.drishtijava.ui.components.FloatingCircleIconButton
+import com.example.drishtijava.ui.components.expressiveEntrance
+import com.example.drishtijava.ui.components.focusOutline
 import com.example.drishtijava.ui.theme.DrishtiTheme
 import com.example.drishtijava.ui.theme.LocalDrishtiSpacing
+import com.example.drishtijava.ui.theme.segmentedGroupShape
+import com.example.drishtijava.ui.theme.settingsRowContainerColor
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -57,9 +79,10 @@ fun HapticTestScreen(
     onBack: () -> Unit
 ) {
     val spacing = LocalDrishtiSpacing.current
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     val turnOnMessage = stringResource(R.string.turn_on_haptics_to_test)
+    val backDesc = stringResource(R.string.back_to_settings_title)
 
     LaunchedEffect(uiState.hapticsUnavailable) {
         if (uiState.hapticsUnavailable) {
@@ -91,29 +114,47 @@ fun HapticTestScreen(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            DrishtiTopBar(
+            CollapsingTopAppBar(
                 title = stringResource(R.string.test_haptics),
                 scrollBehavior = scrollBehavior,
-                navigationIcon = Icons.AutoMirrored.Rounded.ArrowBack,
-                navigationContentDescription = stringResource(R.string.back_to_settings_title),
-                onNavigationClick = onBack
+                navigationIcon = {
+                    FloatingCircleIconButton(
+                        onClick = onBack,
+                        elevation = false,
+                        modifier = Modifier
+                            .size(spacing.minTouchTarget)
+                            .semantics { contentDescription = backDesc }
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = null
+                        )
+                    }
+                }
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        snackbarHost = {
+            SnackbarHost(snackbarHostState) { data ->
+                DynamicNotificationPill(snackbarData = data)
+            }
+        }
     ) { innerPadding ->
         DrishtiResponsiveContainer(modifier = Modifier.padding(innerPadding)) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(spacing.lg),
-                verticalArrangement = Arrangement.spacedBy(spacing.md)
+                contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.md),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 item(key = "status_card") {
                     DrishtiSectionCard(
                         containerColor = if (uiState.hapticsUnavailable) {
                             MaterialTheme.colorScheme.errorContainer
                         } else {
-                            MaterialTheme.colorScheme.surfaceContainer
-                        }
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        modifier = Modifier
+                            .padding(bottom = spacing.md)
+                            .expressiveEntrance(0)
                     ) {
                         Column(
                             modifier = Modifier
@@ -132,7 +173,7 @@ fun HapticTestScreen(
                                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                             )
                             Surface(
-                                shape = MaterialTheme.shapes.small,
+                                shape = CircleShape,
                                 color = MaterialTheme.colorScheme.secondaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                             ) {
@@ -153,7 +194,12 @@ fun HapticTestScreen(
                     }
                 }
 
-                items(items = HapticPattern.entries, key = { it.name }) { pattern ->
+                itemsIndexed(
+                    items = HapticPattern.entries,
+                    key = { _, pattern -> pattern.name }
+                ) { index, pattern ->
+                    val isFirst = index == 0
+                    val isLast = index == HapticPattern.entries.lastIndex
                     val label = stringResource(patternLabelRes(pattern))
                     val feelDesc = stringResource(patternDescriptionRes(pattern))
                     val accessibilityDesc = stringResource(
@@ -161,45 +207,102 @@ fun HapticTestScreen(
                         label.lowercase(Locale.ROOT)
                     )
                     val isLastPlayed = uiState.lastPlayedPattern == pattern && !uiState.hapticsUnavailable
-                    DrishtiTonalButton(
-                        onClick = { onPlayPattern(pattern) },
-                        highlighted = isLastPlayed,
-                        modifier = Modifier.semantics { contentDescription = "$accessibilityDesc $feelDesc" }
+
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val isPressed by interactionSource.collectIsPressedAsState()
+                    val shape = segmentedGroupShape(isFirst = isFirst, isLast = isLast, pressed = isPressed)
+                    val containerColor by animateColorAsState(
+                        targetValue = when {
+                            isLastPlayed -> MaterialTheme.colorScheme.primaryContainer
+                            else -> MaterialTheme.colorScheme.settingsRowContainerColor(isPressed)
+                        },
+                        label = "hapticItemBg"
+                    )
+                    val contentColor = if (isLastPlayed) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
+                    val secondaryColor = if (isLastPlayed) {
+                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = spacing.buttonHeight)
+                            .clip(shape)
+                            .background(containerColor)
+                            .then(
+                                if (isLastPlayed) {
+                                    Modifier.border(
+                                        BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                                        shape
+                                    )
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .focusOutline(shape)
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null,
+                                role = Role.Button,
+                                onClick = { onPlayPattern(pattern) }
+                            )
+                            .semantics { contentDescription = "$accessibilityDesc $feelDesc" }
+                            .padding(horizontal = spacing.lg, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = spacing.xs),
-                            verticalAlignment = Alignment.CenterVertically
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isLastPlayed) {
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                    } else {
+                                        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                                    }
+                                ),
+                            contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = if (isLastPlayed) Icons.Rounded.CheckCircle else Icons.Rounded.Vibration,
-                                contentDescription = null
+                                contentDescription = null,
+                                tint = if (isLastPlayed) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                },
+                                modifier = Modifier.size(20.dp)
                             )
-                            Spacer(Modifier.width(spacing.md))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(text = label, style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    text = feelDesc,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (isLastPlayed) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-                                    } else {
-                                        MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
-                                    }
-                                )
-                            }
+                        }
+                        Spacer(Modifier.width(spacing.md))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = if (isLastPlayed) FontWeight.Bold else FontWeight.SemiBold,
+                                color = contentColor
+                            )
+                            Text(
+                                text = feelDesc,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = secondaryColor
+                            )
                         }
                     }
                 }
 
                 item(key = "return_button") {
-                    DrishtiOutlinedButton(
-                        onClick = onBack,
-                        modifier = Modifier.padding(top = spacing.sm)
-                    ) {
+                    Spacer(Modifier.height(spacing.md))
+                    DrishtiOutlinedButton(onClick = onBack) {
                         Text(stringResource(R.string.return_to_settings))
                     }
+                    Spacer(Modifier.height(spacing.lg))
                 }
             }
         }

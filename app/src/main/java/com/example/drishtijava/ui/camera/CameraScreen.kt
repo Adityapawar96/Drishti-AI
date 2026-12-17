@@ -5,28 +5,37 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.PowerManager
-import android.view.Surface
+import android.view.Surface as AndroidSurface
 import android.view.ViewConfiguration
 import androidx.camera.core.Preview as CameraXPreview
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,6 +61,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
@@ -63,31 +73,36 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.VideocamOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ButtonShapes
+import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.RippleDefaults
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -98,12 +113,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -118,7 +137,6 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.hideFromAccessibility
@@ -130,10 +148,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -141,9 +161,15 @@ import com.example.drishtijava.Detection
 import com.example.drishtijava.DetectionFrame
 import com.example.drishtijava.R
 import com.example.drishtijava.SpeechLanguage
+import com.example.drishtijava.ui.components.DrishtiAnimatedDialog
 import com.example.drishtijava.ui.components.DrishtiEmptyStateCard
 import com.example.drishtijava.ui.components.DrishtiOutlinedButton
+import com.example.drishtijava.ui.components.FloatingCircleIconButton
+import com.example.drishtijava.ui.components.FloatingPillSurface
+import com.example.drishtijava.ui.components.PlayerControlRipple
+import com.example.drishtijava.ui.components.PopupContent
 import com.example.drishtijava.ui.theme.BrandCyan
+import com.example.drishtijava.ui.theme.ComponentShapes
 import com.example.drishtijava.ui.theme.DetectionOuterStroke
 import com.example.drishtijava.ui.theme.DrishtiTheme
 import com.example.drishtijava.ui.theme.LocalDrishtiColors
@@ -155,7 +181,6 @@ import com.example.drishtijava.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -163,7 +188,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CameraScreen(
     uiState: CameraUiState,
@@ -241,7 +266,7 @@ fun CameraScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
                                 onClick = onGrantCameraPermission,
-                                shape = MaterialTheme.shapes.medium,
+                                shapes = ButtonDefaults.shapes(),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .defaultMinSize(minHeight = 56.dp)
@@ -268,17 +293,15 @@ fun CameraScreen(
                 if (!uiState.setupInstructionsSeenThisLaunch && !uiState.pocketTouchLocked) {
                     val setupDesc = stringResource(R.string.setup_instructions_bubble_description)
                     Box(modifier = Modifier.fillMaxWidth()) {
-                        FilledTonalIconButton(
+                        FloatingCircleIconButton(
                             onClick = onOpenSetupInstructions,
                             enabled = readyForInput,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+                            contentColor = MaterialTheme.colorScheme.primary,
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
                                 .size(56.dp)
-                                .semantics { contentDescription = setupDesc },
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                                contentColor = MaterialTheme.colorScheme.primary
-                            )
+                                .semantics { contentDescription = setupDesc }
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
@@ -323,15 +346,21 @@ fun CameraScreen(
         }
     }
 
-    if (uiState.showSetupInstructions) {
-        SetupInstructionsDialog(onDismiss = onDismissSetupInstructions)
-    }
+    SetupInstructionsDialog(
+        visible = uiState.showSetupInstructions,
+        onDismiss = onDismissSetupInstructions
+    )
 
     if (uiState.geminiSheetState !is GeminiSheetState.Hidden) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+        )
         ModalBottomSheet(
             onDismissRequest = onDismissGeminiSheet,
-            sheetState = sheetState
+            sheetState = sheetState,
+            shape = ComponentShapes.BottomSheetShape,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ) {
             GeminiResultSheetContent(
                 state = uiState.geminiSheetState,
@@ -341,46 +370,89 @@ fun CameraScreen(
         }
     }
 
-    if (uiState.showNotificationPermissionDialog) {
-        AlertDialog(
-            onDismissRequest = onDeclineNotificationPermission,
-            title = { Text(stringResource(R.string.allow_detection_notification_title)) },
-            text = { Text(stringResource(R.string.allow_detection_notification_message)) },
-            confirmButton = {
-                Button(onClick = onAcceptNotificationPermission) {
-                    Text(stringResource(R.string.continue_button))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDeclineNotificationPermission) {
+    DrishtiAnimatedDialog(
+        visible = uiState.showNotificationPermissionDialog,
+        onDismissRequest = onDeclineNotificationPermission
+    ) {
+        Column(
+            modifier = Modifier.padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.allow_detection_notification_title),
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.semantics { heading() }
+            )
+            Text(
+                text = stringResource(R.string.allow_detection_notification_message),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = onDeclineNotificationPermission,
+                    shapes = ButtonDefaults.shapes()
+                ) {
                     Text(stringResource(R.string.not_now))
                 }
+                Button(
+                    onClick = onAcceptNotificationPermission,
+                    shapes = ButtonDefaults.shapes()
+                ) {
+                    Text(stringResource(R.string.continue_button))
+                }
             }
-        )
+        }
     }
 
-    val missingLang = uiState.missingOfflineVoiceLanguage
-    if (missingLang != null) {
+    PopupContent(uiState.missingOfflineVoiceLanguage) { missingLang ->
         val displayName = when (missingLang) {
             SpeechLanguage.HINDI -> stringResource(R.string.hindi)
             SpeechLanguage.MARATHI -> stringResource(R.string.marathi)
             SpeechLanguage.ENGLISH -> stringResource(R.string.english)
         }
-        AlertDialog(
-            onDismissRequest = onDismissOfflineVoiceDialog,
-            title = { Text(stringResource(R.string.offline_voice_unavailable_title)) },
-            text = { Text(stringResource(R.string.offline_voice_unavailable_message, displayName)) },
-            confirmButton = {
-                Button(onClick = onOpenVoiceDataSettings) {
-                    Text(stringResource(R.string.open_voice_data_settings))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissOfflineVoiceDialog) {
-                    Text(stringResource(R.string.later))
+        DrishtiAnimatedDialog(
+            visible = uiState.missingOfflineVoiceLanguage != null,
+            onDismissRequest = onDismissOfflineVoiceDialog
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.offline_voice_unavailable_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.semantics { heading() }
+                )
+                Text(
+                    text = stringResource(R.string.offline_voice_unavailable_message, displayName),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = onDismissOfflineVoiceDialog,
+                        shapes = ButtonDefaults.shapes()
+                    ) {
+                        Text(stringResource(R.string.later))
+                    }
+                    Button(
+                        onClick = onOpenVoiceDataSettings,
+                        shapes = ButtonDefaults.shapes()
+                    ) {
+                        Text(stringResource(R.string.open_voice_data_settings))
+                    }
                 }
             }
-        )
+        }
     }
 }
 
@@ -508,11 +580,11 @@ private fun CameraPreviewHost(
                     latestOnStreamingChanged(state == PreviewView.StreamState.STREAMING)
                 }
                 previewView.previewStreamState.observe(lifecycleOwner, observer)
-                val rotation = previewView.display?.rotation ?: Surface.ROTATION_0
+                val rotation = previewView.display?.rotation ?: AndroidSurface.ROTATION_0
                 latestOnSurfaceChanged(previewView.surfaceProvider, rotation)
                 onDispose {
                     previewView.previewStreamState.removeObserver(observer)
-                    latestOnSurfaceChanged(null, Surface.ROTATION_0)
+                    latestOnSurfaceChanged(null, AndroidSurface.ROTATION_0)
                 }
             }
 
@@ -676,36 +748,33 @@ private fun CameraTopHud(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            ElevatedCard(
+            Surface(
                 modifier = Modifier
                     .weight(1f)
                     .defaultMinSize(minHeight = 56.dp)
                     .animateContentSize()
                     .semantics { liveRegion = LiveRegionMode.Polite },
-                shape = MaterialTheme.shapes.medium,
-                colors = CardDefaults.elevatedCardColors(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
-                )
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                shadowElevation = 4.dp
             ) {
                 Text(
                     text = uiState.statusMessage.ifBlank { stringResource(R.string.camera_starting) },
                     style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)
                 )
             }
 
             val settingsLabel = stringResource(R.string.open_settings)
-            FilledTonalIconButton(
+            FloatingCircleIconButton(
                 onClick = onOpenSettings,
                 enabled = readyForInput,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+                contentColor = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .size(56.dp)
-                    .semantics { contentDescription = settingsLabel },
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                    contentColor = MaterialTheme.colorScheme.primary
-                )
+                    .semantics { contentDescription = settingsLabel }
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Settings,
@@ -714,26 +783,30 @@ private fun CameraTopHud(
             }
         }
 
-        // Focusable status chip (model, FPS, battery & thermal state) with warning emphasis.
         val isCriticalPower = uiState.batteryPercent <= 5 ||
             uiState.thermalStatus >= PowerManager.THERMAL_STATUS_SEVERE
         val isWarmPower = uiState.batteryPercent < 15 ||
             uiState.thermalStatus >= PowerManager.THERMAL_STATUS_MODERATE
-        val chipBg = when {
-            isCriticalPower -> MaterialTheme.colorScheme.errorContainer
-            isWarmPower -> MaterialTheme.colorScheme.tertiaryContainer
-            else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
-        }
-        val chipFg = when {
-            isCriticalPower -> MaterialTheme.colorScheme.onErrorContainer
-            isWarmPower -> MaterialTheme.colorScheme.onTertiaryContainer
-            else -> MaterialTheme.colorScheme.onSurface
-        }
-        Surface(
-            shape = MaterialTheme.shapes.small,
-            color = chipBg,
+        val chipBg by animateColorAsState(
+            targetValue = when {
+                isCriticalPower -> MaterialTheme.colorScheme.errorContainer
+                isWarmPower -> MaterialTheme.colorScheme.tertiaryContainer
+                else -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f)
+            },
+            label = "hudStatusChipBg"
+        )
+        val chipFg by animateColorAsState(
+            targetValue = when {
+                isCriticalPower -> MaterialTheme.colorScheme.onErrorContainer
+                isWarmPower -> MaterialTheme.colorScheme.onTertiaryContainer
+                else -> MaterialTheme.colorScheme.onSurface
+            },
+            label = "hudStatusChipFg"
+        )
+        FloatingPillSurface(
+            containerColor = chipBg,
             contentColor = chipFg,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            shadowElevation = 3.dp,
             modifier = Modifier
                 .semantics(mergeDescendants = true) {
                     contentDescription = statusChipDesc
@@ -743,7 +816,7 @@ private fun CameraTopHud(
                 }
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -776,6 +849,7 @@ private fun CameraTopHud(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CameraBottomControls(
     uiState: CameraUiState,
@@ -792,22 +866,21 @@ private fun CameraBottomControls(
         else -> stringResource(R.string.object_mode_selected)
     }
 
-    ElevatedCard(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .animateContentSize(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
-        )
+        shape = ComponentShapes.ControlDockShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shadowElevation = 6.dp
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Large mode switcher (Objects / Road) with live-region announcement on change.
             val objectsDesc = stringResource(
                 when {
                     !uiState.modelReady -> R.string.object_mode_loading_description
@@ -851,74 +924,81 @@ private fun CameraBottomControls(
                 )
             }
 
-            SingleChoiceSegmentedButtonRow(
+            // Metrolist Expressive connected ToggleButton group.
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .semantics {
                         contentDescription = "$modeGroupDesc: $modeAnnouncement"
                         liveRegion = LiveRegionMode.Polite
-                    }
+                    },
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
             ) {
-                SegmentedButton(
-                    selected = !uiState.roadMode,
-                    onClick = onSelectObjectsMode,
+                ToggleButton(
+                    checked = !uiState.roadMode,
+                    onCheckedChange = { onSelectObjectsMode() },
                     enabled = readyForInput,
-                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                    modifier = Modifier
-                        .defaultMinSize(minHeight = 56.dp)
-                        .semantics { contentDescription = objectsDesc },
-                    colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = extended.brandAccent,
-                        activeContentColor = extended.onBrandAccent
+                    shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                    colors = ToggleButtonDefaults.colors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        checkedContainerColor = extended.brandAccent,
+                        checkedContentColor = extended.onBrandAccent
                     ),
-                    icon = {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_objects),
-                            contentDescription = null,
-                            modifier = Modifier
-                                .size(22.dp)
-                                .graphicsLayer {
-                                    scaleX = objectsIconScale.value
-                                    scaleY = objectsIconScale.value
-                                }
-                        )
-                    }
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 56.dp)
+                        .semantics { contentDescription = objectsDesc }
                 ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_objects),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(22.dp)
+                            .graphicsLayer {
+                                scaleX = objectsIconScale.value
+                                scaleY = objectsIconScale.value
+                            }
+                    )
+                    Spacer(Modifier.width(8.dp))
                     Text(
                         text = stringResource(
                             if (uiState.modelReady) R.string.mode_objects_short
                             else R.string.mode_objects_loading
                         ),
+                        style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                SegmentedButton(
-                    selected = uiState.roadMode,
-                    onClick = onSelectRoadMode,
+                ToggleButton(
+                    checked = uiState.roadMode,
+                    onCheckedChange = { onSelectRoadMode() },
                     enabled = readyForInput && (uiState.roadMode || uiState.roadAvailable),
-                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                    modifier = Modifier
-                        .defaultMinSize(minHeight = 56.dp)
-                        .semantics { contentDescription = roadDesc },
-                    colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = extended.roadHazard,
-                        activeContentColor = extended.onRoadHazard
+                    shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                    colors = ToggleButtonDefaults.colors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        checkedContainerColor = extended.roadHazard,
+                        checkedContentColor = extended.onRoadHazard
                     ),
-                    icon = {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_road),
-                            contentDescription = null,
-                            modifier = Modifier
-                                .size(22.dp)
-                                .graphicsLayer {
-                                    scaleX = roadIconScale.value
-                                    scaleY = roadIconScale.value
-                                }
-                        )
-                    }
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 56.dp)
+                        .semantics { contentDescription = roadDesc }
                 ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_road),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(22.dp)
+                            .graphicsLayer {
+                                scaleX = roadIconScale.value
+                                scaleY = roadIconScale.value
+                            }
+                    )
+                    Spacer(Modifier.width(8.dp))
                     val textRes = when {
                         !uiState.modelReady -> R.string.mode_road_loading
                         !uiState.roadAvailable && !uiState.roadMode -> R.string.mode_road_unavailable
@@ -926,45 +1006,82 @@ private fun CameraBottomControls(
                     }
                     Text(
                         text = stringResource(textRes),
+                        style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
+            // Metrolist Expressive morphing primary control button (corner radius morphs with state/press).
             val pauseDesc = stringResource(
                 if (uiState.detectionPaused) R.string.detection_paused_description
                 else R.string.detection_running_description
             )
-            FilledTonalButton(
+            val pauseInteraction = remember { MutableInteractionSource() }
+            val pausePressed by pauseInteraction.collectIsPressedAsState()
+            val pauseCorner = animateDpAsState(
+                targetValue = when {
+                    pausePressed -> 10.dp
+                    uiState.detectionPaused -> 28.dp
+                    else -> 16.dp
+                },
+                animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
+                label = "pauseCorner"
+            )
+            val pauseShape = remember(pauseCorner) { AnimatedCornerShape(pauseCorner) }
+            val pauseBg by animateColorAsState(
+                targetValue = if (uiState.detectionPaused) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.secondaryContainer
+                },
+                label = "pauseBg"
+            )
+            val pauseFg by animateColorAsState(
+                targetValue = if (uiState.detectionPaused) {
+                    MaterialTheme.colorScheme.onPrimary
+                } else {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                },
+                label = "pauseFg"
+            )
+
+            MorphingControlButton(
                 onClick = onTogglePause,
                 enabled = readyForInput,
-                shape = MaterialTheme.shapes.medium,
+                shape = pauseShape,
+                interactionSource = pauseInteraction,
+                containerColor = pauseBg,
+                contentColor = pauseFg,
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 56.dp)
                     .semantics {
                         contentDescription = pauseDesc
                         stateDescription = pauseDesc
-                    },
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = if (uiState.detectionPaused) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.secondaryContainer
                     }
-                )
             ) {
-                Icon(
-                    imageVector = if (uiState.detectionPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                    contentDescription = null
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = stringResource(
-                        if (uiState.detectionPaused) R.string.resume else R.string.pause
-                    )
-                )
+                AnimatedContent(
+                    targetState = uiState.detectionPaused,
+                    transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(150)) },
+                    label = "pauseResumeContent"
+                ) { paused ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = if (paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                            contentDescription = null
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(if (paused) R.string.resume else R.string.pause),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
             }
 
             if (uiState.lightStatusText.isNotBlank()) {
@@ -982,12 +1099,69 @@ private fun CameraBottomControls(
     }
 }
 
+private class AnimatedCornerShape(private val radius: State<Dp>) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density
+    ): Outline = RoundedCornerShape(radius.value).createOutline(size, layoutDirection, density)
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Suppress("DEPRECATION")
+@Composable
+private fun MorphingControlButton(
+    onClick: () -> Unit,
+    shape: Shape,
+    interactionSource: MutableInteractionSource,
+    containerColor: Color,
+    contentColor: Color,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit
+) {
+    val configuration = LocalRippleConfiguration.current
+    val rippleAlpha = configuration?.rippleAlpha ?: RippleDefaults.RippleAlpha
+    val effectiveContent = if (enabled) contentColor else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    val rippleColor = rememberUpdatedState(configuration?.color?.takeOrElse { effectiveContent } ?: effectiveContent)
+    val indication = remember(rippleAlpha.pressedAlpha) {
+        PlayerControlRipple(rippleColor, rippleAlpha.pressedAlpha)
+    }
+    CompositionLocalProvider(LocalRippleConfiguration provides null) {
+        FilledTonalButton(
+            onClick = onClick,
+            enabled = enabled,
+            shapes = ButtonShapes(shape, shape),
+            interactionSource = interactionSource,
+            colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = containerColor,
+                contentColor = contentColor
+            ),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+            modifier = modifier
+        ) {
+            CompositionLocalProvider(LocalRippleConfiguration provides configuration) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 56.dp)
+                        .indication(interactionSource, ripple(focusRingShape = shape, enablePressIndication = false))
+                        .then(if (configuration != null) Modifier.indication(interactionSource, indication) else Modifier),
+                    contentAlignment = Alignment.Center
+                ) {
+                    content()
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun PocketTouchLockOverlay(modifier: Modifier = Modifier) {
     val activeText = stringResource(R.string.pocket_touch_lock_active)
     Box(
         modifier = modifier
-            .background(Color.Black.copy(alpha = 0.52f))
+            .background(Color.Black.copy(alpha = 0.56f))
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
@@ -999,8 +1173,10 @@ private fun PocketTouchLockOverlay(modifier: Modifier = Modifier) {
             .padding(24.dp),
         contentAlignment = Alignment.Center
     ) {
-        ElevatedCard(
-            shape = MaterialTheme.shapes.large,
+        Surface(
+            shape = ComponentShapes.DialogShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 6.dp,
             modifier = Modifier.semantics {
                 liveRegion = LiveRegionMode.Polite
                 contentDescription = activeText
@@ -1027,6 +1203,7 @@ private fun PocketTouchLockOverlay(modifier: Modifier = Modifier) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun StartupLoadingOverlay(
     modelReady: Boolean,
@@ -1082,199 +1259,212 @@ private fun StartupLoadingOverlay(
         },
         color = MaterialTheme.colorScheme.background
     ) {
-        Canvas(
-            modifier = Modifier
-                .fillMaxSize()
-                .semantics { hideFromAccessibility() }
-        ) {
-            val groundY = size.height * 0.62f
-            val figureHeight = min(size.height * 0.25f, size.width * 0.54f)
-            val figureScale = figureHeight / 66f
-            val strokeMain = max(8.5.dp.toPx(), 3.6f * figureScale)
-            val strokeCane = max(5.0.dp.toPx(), 2.1f * figureScale)
+        Box(modifier = Modifier.fillMaxSize()) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .semantics { hideFromAccessibility() }
+            ) {
+                val groundY = size.height * 0.58f
+                val figureHeight = min(size.height * 0.25f, size.width * 0.54f)
+                val figureScale = figureHeight / 66f
+                val strokeMain = max(8.5.dp.toPx(), 3.6f * figureScale)
+                val strokeCane = max(5.0.dp.toPx(), 2.1f * figureScale)
 
-            // Horizontal walk cycle across the screen with smooth entry/exit fade.
-            val edgePad = figureHeight * 0.45f
-            val centerX = -edgePad + (size.width + edgePad * 2f) * walkProgress
-            val fade = when {
-                walkProgress < 0.12f -> walkProgress / 0.12f
-                walkProgress > 0.88f -> (1f - walkProgress) / 0.12f
-                else -> 1f
-            }.coerceIn(0f, 1f)
+                val edgePad = figureHeight * 0.45f
+                val centerX = -edgePad + (size.width + edgePad * 2f) * walkProgress
+                val fade = when {
+                    walkProgress < 0.12f -> walkProgress / 0.12f
+                    walkProgress > 0.88f -> (1f - walkProgress) / 0.12f
+                    else -> 1f
+                }.coerceIn(0f, 1f)
 
-            val stridePhase = walkProgress * 4f * (2f * PI.toFloat())
-            val bob = kotlin.math.abs(sin(stridePhase)) * 3.5.dp.toPx()
+                val stridePhase = walkProgress * 4f * (2f * PI.toFloat())
+                val bob = kotlin.math.abs(sin(stridePhase)) * 3.5.dp.toPx()
 
-            val thighLen = 15.5f * figureScale
-            val shinLen = 15.5f * figureScale
-            val torsoLen = 21.5f * figureScale
-            val headRadius = 8.4f * figureScale
-            val upperArmLen = 12f * figureScale
-            val forearmLen = 11f * figureScale
+                val thighLen = 15.5f * figureScale
+                val shinLen = 15.5f * figureScale
+                val torsoLen = 21.5f * figureScale
+                val headRadius = 8.4f * figureScale
+                val upperArmLen = 12f * figureScale
+                val forearmLen = 11f * figureScale
 
-            val hipY = groundY - (thighLen + shinLen) * 0.92f - bob
-            val hip = Offset(centerX, hipY)
-            val shoulder = Offset(centerX + 2.5f * figureScale, hipY - torsoLen)
-            val headCenter = Offset(
-                shoulder.x + 1.5f * figureScale,
-                shoulder.y - 3f * figureScale - headRadius
-            )
-            val bodyMidY = hipY - torsoLen * 0.5f
+                val hipY = groundY - (thighLen + shinLen) * 0.92f - bob
+                val hip = Offset(centerX, hipY)
+                val shoulder = Offset(centerX + 2.5f * figureScale, hipY - torsoLen)
+                val headCenter = Offset(
+                    shoulder.x + 1.5f * figureScale,
+                    shoulder.y - 3f * figureScale - headRadius
+                )
+                val bodyMidY = hipY - torsoLen * 0.5f
 
-            // Subtle ambient floating firefly particles for depth.
-            for (i in 0 until 7) {
-                val px = ((i * 0.17f + 0.08f) % 1f) * size.width
-                val basePy = groundY - figureHeight * (0.35f + (i % 4) * 0.26f)
-                val driftY = sin(walkProgress * 2f * PI.toFloat() + i * 1.3f) * 8.dp.toPx()
-                val twinkle = 0.25f + 0.35f * kotlin.math.abs(sin(walkProgress * 4f * PI.toFloat() + i))
+                for (i in 0 until 7) {
+                    val px = ((i * 0.17f + 0.08f) % 1f) * size.width
+                    val basePy = groundY - figureHeight * (0.35f + (i % 4) * 0.26f)
+                    val driftY = sin(walkProgress * 2f * PI.toFloat() + i * 1.3f) * 8.dp.toPx()
+                    val twinkle = 0.25f + 0.35f * kotlin.math.abs(sin(walkProgress * 4f * PI.toFloat() + i))
+                    drawCircle(
+                        color = (if (i % 2 == 0) sonarCyan else highlightGold).copy(alpha = twinkle),
+                        radius = (2.0f + (i % 2)).dp.toPx(),
+                        center = Offset(px, basePy + driftY)
+                    )
+                }
+
+                val breathScale = 1f + 0.06f * sin(stridePhase)
                 drawCircle(
-                    color = (if (i % 2 == 0) sonarCyan else highlightGold).copy(alpha = twinkle),
-                    radius = (2.0f + (i % 2)).dp.toPx(),
-                    center = Offset(px, basePy + driftY)
+                    color = auraColor.copy(alpha = 0.34f * fade),
+                    radius = figureHeight * 0.65f * breathScale,
+                    center = Offset(centerX + 6f * figureScale, bodyMidY)
                 )
-            }
-
-            // Soft breathing aura behind the walker.
-            val breathScale = 1f + 0.06f * sin(stridePhase)
-            drawCircle(
-                color = auraColor.copy(alpha = 0.34f * fade),
-                radius = figureHeight * 0.65f * breathScale,
-                center = Offset(centerX + 6f * figureScale, bodyMidY)
-            )
-            drawCircle(
-                color = sonarCyan.copy(alpha = 0.10f * fade),
-                radius = figureHeight * 0.92f * breathScale,
-                center = Offset(centerX + 6f * figureScale, bodyMidY)
-            )
-
-            // Ground horizon line and scrolling pathway dots.
-            drawLine(
-                color = groundColor.copy(alpha = 0.85f),
-                start = Offset(size.width * 0.08f, groundY),
-                end = Offset(size.width * 0.92f, groundY),
-                strokeWidth = 2.dp.toPx(),
-                cap = StrokeCap.Round
-            )
-            val dashStep = 28.dp.toPx()
-            val scrollOffset = (walkProgress * dashStep * 6f) % dashStep
-            var dashX = size.width * 0.10f + (dashStep - scrollOffset)
-            while (dashX < size.width * 0.90f) {
-                val edgeFade = min(
-                    (dashX - size.width * 0.08f) / (size.width * 0.12f),
-                    (size.width * 0.92f - dashX) / (size.width * 0.12f)
-                ).coerceIn(0f, 1f)
                 drawCircle(
-                    color = sonarCyan.copy(alpha = 0.35f * edgeFade),
-                    radius = 1.8.dp.toPx(),
-                    center = Offset(dashX, groundY + 10.dp.toPx())
+                    color = sonarCyan.copy(alpha = 0.10f * fade),
+                    radius = figureHeight * 0.92f * breathScale,
+                    center = Offset(centerX + 6f * figureScale, bodyMidY)
                 )
-                dashX += dashStep
+
+                drawLine(
+                    color = groundColor.copy(alpha = 0.85f),
+                    start = Offset(size.width * 0.08f, groundY),
+                    end = Offset(size.width * 0.92f, groundY),
+                    strokeWidth = 2.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+                val dashStep = 28.dp.toPx()
+                val scrollOffset = (walkProgress * dashStep * 6f) % dashStep
+                var dashX = size.width * 0.10f + (dashStep - scrollOffset)
+                while (dashX < size.width * 0.90f) {
+                    val edgeFade = min(
+                        (dashX - size.width * 0.08f) / (size.width * 0.12f),
+                        (size.width * 0.92f - dashX) / (size.width * 0.12f)
+                    ).coerceIn(0f, 1f)
+                    drawCircle(
+                        color = sonarCyan.copy(alpha = 0.35f * edgeFade),
+                        radius = 1.8.dp.toPx(),
+                        center = Offset(dashX, groundY + 10.dp.toPx())
+                    )
+                    dashX += dashStep
+                }
+
+                val shadowWidth = (28f * figureScale) * (1f - bob / (14.dp.toPx())).coerceIn(0.7f, 1f)
+                drawOval(
+                    color = groundColor.copy(alpha = 0.45f * fade),
+                    topLeft = Offset(centerX - shadowWidth * 0.5f, groundY - 2.dp.toPx()),
+                    size = Size(shadowWidth, 4.dp.toPx())
+                )
+
+                fun drawLeg(phaseOffset: Float, color: Color) {
+                    val thighAngle = sin(stridePhase + phaseOffset) * 0.46f
+                    val kneeBend = max(0f, -cos(stridePhase + phaseOffset)) * 0.55f + 0.10f
+                    val knee = Offset(
+                        hip.x + sin(thighAngle) * thighLen,
+                        hip.y + cos(thighAngle) * thighLen
+                    )
+                    val shinAngle = thighAngle - kneeBend
+                    val foot = Offset(
+                        knee.x + sin(shinAngle) * shinLen,
+                        min(groundY, knee.y + cos(shinAngle) * shinLen)
+                    )
+                    drawLine(color, hip, knee, strokeWidth = strokeMain, cap = StrokeCap.Round)
+                    drawLine(color, knee, foot, strokeWidth = strokeMain, cap = StrokeCap.Round)
+                }
+
+                val backArmAngle = -sin(stridePhase) * 0.40f
+                val backElbow = Offset(
+                    shoulder.x + sin(backArmAngle) * upperArmLen,
+                    shoulder.y + cos(backArmAngle) * upperArmLen
+                )
+                val backHand = Offset(
+                    backElbow.x + sin(backArmAngle + 0.25f) * forearmLen,
+                    backElbow.y + cos(backArmAngle + 0.25f) * forearmLen
+                )
+                val backColor = backLimbColor.copy(alpha = 0.55f * fade)
+                drawLine(backColor, shoulder, backElbow, strokeWidth = strokeMain * 0.88f, cap = StrokeCap.Round)
+                drawLine(backColor, backElbow, backHand, strokeWidth = strokeMain * 0.88f, cap = StrokeCap.Round)
+
+                drawLeg(PI.toFloat(), backColor)
+                val mainColor = figureColor.copy(alpha = fade)
+                drawLine(mainColor, hip, shoulder, strokeWidth = strokeMain, cap = StrokeCap.Round)
+                drawCircle(color = mainColor, radius = headRadius, center = headCenter)
+                drawCircle(
+                    color = sonarCyan.copy(alpha = 0.90f * fade),
+                    radius = 1.6.dp.toPx(),
+                    center = Offset(headCenter.x + headRadius * 0.48f, headCenter.y - headRadius * 0.12f)
+                )
+                drawLeg(0f, mainColor)
+
+                val caneSweep = sin(stridePhase) * 0.14f
+                val frontElbow = Offset(
+                    shoulder.x + 8f * figureScale,
+                    shoulder.y + 9f * figureScale
+                )
+                val caneHand = Offset(
+                    frontElbow.x + 8.5f * figureScale,
+                    frontElbow.y + 3.5f * figureScale
+                )
+                drawLine(mainColor, shoulder, frontElbow, strokeWidth = strokeMain, cap = StrokeCap.Round)
+                drawLine(mainColor, frontElbow, caneHand, strokeWidth = strokeMain, cap = StrokeCap.Round)
+
+                val caneTipX = caneHand.x + (26f + caneSweep * 22f) * figureScale
+                val caneTipY = groundY - max(0f, sin(stridePhase) * 2.5f * figureScale)
+                val caneTip = Offset(caneTipX, caneTipY)
+
+                val arcRadius1 = (10f + beaconPulse * 24f) * figureScale
+                val arcAlpha1 = (1f - beaconPulse) * 0.45f * fade
+                drawArc(
+                    color = sonarCyan.copy(alpha = arcAlpha1),
+                    startAngle = -52f,
+                    sweepAngle = 56f,
+                    useCenter = false,
+                    topLeft = Offset(caneTipX - arcRadius1, groundY - arcRadius1),
+                    size = Size(arcRadius1 * 2f, arcRadius1 * 2f),
+                    style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                )
+                val arcPhase2 = (beaconPulse + 0.5f) % 1f
+                val arcRadius2 = (10f + arcPhase2 * 24f) * figureScale
+                val arcAlpha2 = (1f - arcPhase2) * 0.35f * fade
+                drawArc(
+                    color = caneTipColor.copy(alpha = arcAlpha2),
+                    startAngle = -52f,
+                    sweepAngle = 56f,
+                    useCenter = false,
+                    topLeft = Offset(caneTipX - arcRadius2, groundY - arcRadius2),
+                    size = Size(arcRadius2 * 2f, arcRadius2 * 2f),
+                    style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round)
+                )
+
+                drawLine(
+                    color = caneColor.copy(alpha = fade),
+                    start = caneHand,
+                    end = caneTip,
+                    strokeWidth = strokeCane,
+                    cap = StrokeCap.Round
+                )
+                drawCircle(
+                    color = caneTipColor.copy(alpha = fade),
+                    radius = 5.5.dp.toPx(),
+                    center = caneTip
+                )
             }
 
-            // Ground shadow under the walker.
-            val shadowWidth = (28f * figureScale) * (1f - bob / (14.dp.toPx())).coerceIn(0.7f, 1f)
-            drawOval(
-                color = groundColor.copy(alpha = 0.45f * fade),
-                topLeft = Offset(centerX - shadowWidth * 0.5f, groundY - 2.dp.toPx()),
-                size = androidx.compose.ui.geometry.Size(shadowWidth, 4.dp.toPx())
-            )
-
-            fun drawLeg(phaseOffset: Float, color: Color) {
-                val thighAngle = sin(stridePhase + phaseOffset) * 0.46f
-                val kneeBend = max(0f, -cos(stridePhase + phaseOffset)) * 0.55f + 0.10f
-                val knee = Offset(
-                    hip.x + sin(thighAngle) * thighLen,
-                    hip.y + cos(thighAngle) * thighLen
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 24.dp, vertical = 48.dp)
+                    .semantics { hideFromAccessibility() },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (!reducedMotion) {
+                    ContainedLoadingIndicator()
+                }
+                Text(
+                    text = loadingAnnouncement,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
                 )
-                val shinAngle = thighAngle - kneeBend
-                val foot = Offset(
-                    knee.x + sin(shinAngle) * shinLen,
-                    min(groundY, knee.y + cos(shinAngle) * shinLen)
-                )
-                drawLine(color, hip, knee, strokeWidth = strokeMain, cap = StrokeCap.Round)
-                drawLine(color, knee, foot, strokeWidth = strokeMain, cap = StrokeCap.Round)
             }
-
-            // Back arm swinging naturally opposite the front leg.
-            val backArmAngle = -sin(stridePhase) * 0.40f
-            val backElbow = Offset(
-                shoulder.x + sin(backArmAngle) * upperArmLen,
-                shoulder.y + cos(backArmAngle) * upperArmLen
-            )
-            val backHand = Offset(
-                backElbow.x + sin(backArmAngle + 0.25f) * forearmLen,
-                backElbow.y + cos(backArmAngle + 0.25f) * forearmLen
-            )
-            val backColor = backLimbColor.copy(alpha = 0.55f * fade)
-            drawLine(backColor, shoulder, backElbow, strokeWidth = strokeMain * 0.88f, cap = StrokeCap.Round)
-            drawLine(backColor, backElbow, backHand, strokeWidth = strokeMain * 0.88f, cap = StrokeCap.Round)
-
-            // Back leg, torso, head + subtle vision accent, and front leg.
-            drawLeg(PI.toFloat(), backColor)
-            val mainColor = figureColor.copy(alpha = fade)
-            drawLine(mainColor, hip, shoulder, strokeWidth = strokeMain, cap = StrokeCap.Round)
-            drawCircle(color = mainColor, radius = headRadius, center = headCenter)
-            drawCircle(
-                color = sonarCyan.copy(alpha = 0.90f * fade),
-                radius = 1.6.dp.toPx(),
-                center = Offset(headCenter.x + headRadius * 0.48f, headCenter.y - headRadius * 0.12f)
-            )
-            drawLeg(0f, mainColor)
-
-            // Front arm holding the guide stick sweeping ahead.
-            val caneSweep = sin(stridePhase) * 0.14f
-            val frontElbow = Offset(
-                shoulder.x + 8f * figureScale,
-                shoulder.y + 9f * figureScale
-            )
-            val caneHand = Offset(
-                frontElbow.x + 8.5f * figureScale,
-                frontElbow.y + 3.5f * figureScale
-            )
-            drawLine(mainColor, shoulder, frontElbow, strokeWidth = strokeMain, cap = StrokeCap.Round)
-            drawLine(mainColor, frontElbow, caneHand, strokeWidth = strokeMain, cap = StrokeCap.Round)
-
-            val caneTipX = caneHand.x + (26f + caneSweep * 22f) * figureScale
-            val caneTipY = groundY - max(0f, sin(stridePhase) * 2.5f * figureScale)
-            val caneTip = Offset(caneTipX, caneTipY)
-
-            // Forward sonar scan arcs & ground ripple from the cane tip.
-            val arcRadius1 = (10f + beaconPulse * 24f) * figureScale
-            val arcAlpha1 = (1f - beaconPulse) * 0.45f * fade
-            drawArc(
-                color = sonarCyan.copy(alpha = arcAlpha1),
-                startAngle = -52f,
-                sweepAngle = 56f,
-                useCenter = false,
-                topLeft = Offset(caneTipX - arcRadius1, groundY - arcRadius1),
-                size = androidx.compose.ui.geometry.Size(arcRadius1 * 2f, arcRadius1 * 2f),
-                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
-            )
-            val arcPhase2 = (beaconPulse + 0.5f) % 1f
-            val arcRadius2 = (10f + arcPhase2 * 24f) * figureScale
-            val arcAlpha2 = (1f - arcPhase2) * 0.35f * fade
-            drawArc(
-                color = caneTipColor.copy(alpha = arcAlpha2),
-                startAngle = -52f,
-                sweepAngle = 56f,
-                useCenter = false,
-                topLeft = Offset(caneTipX - arcRadius2, groundY - arcRadius2),
-                size = androidx.compose.ui.geometry.Size(arcRadius2 * 2f, arcRadius2 * 2f),
-                style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round)
-            )
-
-            drawLine(
-                color = caneColor.copy(alpha = fade),
-                start = caneHand,
-                end = caneTip,
-                strokeWidth = strokeCane,
-                cap = StrokeCap.Round
-            )
-            drawCircle(
-                color = caneTipColor.copy(alpha = fade),
-                radius = 5.5.dp.toPx(),
-                center = caneTip
-            )
         }
     }
 }
@@ -1291,6 +1481,7 @@ private fun StartupLoadingOverlayPreview() {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun GeminiResultSheetContent(
     state: GeminiSheetState,
@@ -1308,14 +1499,23 @@ private fun GeminiResultSheetContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Icon(
-                imageVector = Icons.Rounded.AutoAwesome,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
-            )
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AutoAwesome,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
             Text(
                 text = stringResource(R.string.gemini_sheet_title),
                 style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
                 modifier = Modifier.semantics { heading() }
             )
         }
@@ -1323,13 +1523,13 @@ private fun GeminiResultSheetContent(
         when (state) {
             GeminiSheetState.Hidden -> Unit
             is GeminiSheetState.Loading -> {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                 ) {
-                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    ContainedLoadingIndicator(modifier = Modifier.size(36.dp))
                     Text(
                         text = state.message,
                         style = MaterialTheme.typography.bodyLarge
@@ -1337,14 +1537,16 @@ private fun GeminiResultSheetContent(
                 }
             }
             is GeminiSheetState.Result -> {
-                ElevatedCard(
-                    colors = CardDefaults.elevatedCardColors(
+                Card(
+                    shape = ComponentShapes.CardShape,
+                    colors = CardDefaults.cardColors(
                         containerColor = if (state.isError) {
                             MaterialTheme.colorScheme.errorContainer
                         } else {
-                            MaterialTheme.colorScheme.surfaceContainer
+                            MaterialTheme.colorScheme.surfaceContainerHigh
                         }
                     ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .semantics { liveRegion = LiveRegionMode.Polite }
@@ -1367,6 +1569,7 @@ private fun GeminiResultSheetContent(
                     if (state.isError) {
                         OutlinedButton(
                             onClick = onRetry,
+                            shapes = ButtonDefaults.shapes(),
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 48.dp)
@@ -1376,6 +1579,7 @@ private fun GeminiResultSheetContent(
                     }
                     Button(
                         onClick = onClose,
+                        shapes = ButtonDefaults.shapes(),
                         modifier = Modifier
                             .weight(1f)
                             .defaultMinSize(minHeight = 48.dp)
@@ -1388,10 +1592,15 @@ private fun GeminiResultSheetContent(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SetupInstructionsDialog(onDismiss: () -> Unit) {
+private fun SetupInstructionsDialog(
+    visible: Boolean,
+    onDismiss: () -> Unit
+) {
     val pagerState = rememberPagerState(pageCount = { 3 })
     val scope = rememberCoroutineScope()
+    val reducedMotion = rememberReducedMotion()
     val stepTitles = listOf(
         R.string.camera_setup_step_1,
         R.string.camera_setup_step_2,
@@ -1418,149 +1627,165 @@ private fun SetupInstructionsDialog(onDismiss: () -> Unit) {
         R.string.camera_setup_step_3_dot_action
     )
 
-    Dialog(
+    DrishtiAnimatedDialog(
+        visible = visible,
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        shape = ComponentShapes.DialogShape,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
-        Surface(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 16.dp),
-            shape = MaterialTheme.shapes.large,
-            tonalElevation = 6.dp
+                .widthIn(max = 460.dp)
+                .padding(horizontal = 20.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Text(
+                    text = stringResource(R.string.camera_setup_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() }
+                )
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 ) {
-                    Text(
-                        text = stringResource(R.string.camera_setup_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.semantics { heading() }
-                    )
                     Text(
                         text = stringResource(
                             R.string.camera_setup_step_indicator,
                             pagerState.currentPage + 1
                         ),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                        modifier = Modifier
+                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                            .semantics { liveRegion = LiveRegionMode.Polite }
                     )
                 }
+            }
 
-                HorizontalPager(
-                    state = pagerState,
-                    beyondViewportPageCount = 2,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 220.dp, max = 300.dp)
-                ) { page ->
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Image(
-                            painter = painterResource(stepImages[page]),
-                            contentDescription = stringResource(stepImageDescs[page]),
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 140.dp, max = 180.dp)
-                        )
-                        Text(
-                            text = stringResource(stepTitles[page]),
-                            style = MaterialTheme.typography.bodyMedium,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp, max = 96.dp)
-                                .verticalScroll(rememberScrollState())
-                        )
-                    }
-                }
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            HorizontalPager(
+                state = pagerState,
+                beyondViewportPageCount = 2,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 220.dp, max = 300.dp)
+            ) { page ->
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    repeat(3) { index ->
-                        val isCurrent = pagerState.currentPage == index
-                        val dotDesc = stringResource(
-                            if (isCurrent) dotCurrentDescs[index] else dotActionDescs[index]
-                        )
+                    Image(
+                        painter = painterResource(stepImages[page]),
+                        contentDescription = stringResource(stepImageDescs[page]),
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 140.dp, max = 180.dp)
+                    )
+                    Text(
+                        text = stringResource(stepTitles[page]),
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp, max = 96.dp)
+                            .verticalScroll(rememberScrollState())
+                    )
+                }
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                repeat(3) { index ->
+                    val isCurrent = pagerState.currentPage == index
+                    val dotDesc = stringResource(
+                        if (isCurrent) dotCurrentDescs[index] else dotActionDescs[index]
+                    )
+                    val dotWidth by animateDpAsState(
+                        targetValue = if (isCurrent) 22.dp else 8.dp,
+                        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                        label = "setupDotWidth"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .clickable(onClickLabel = dotDesc) {
+                                scope.launch {
+                                    if (reducedMotion) pagerState.scrollToPage(index)
+                                    else pagerState.animateScrollToPage(index)
+                                }
+                            }
+                            .semantics { contentDescription = dotDesc },
+                        contentAlignment = Alignment.Center
+                    ) {
                         Box(
                             modifier = Modifier
-                                .size(48.dp)
+                                .width(if (reducedMotion) (if (isCurrent) 22.dp else 8.dp) else dotWidth)
+                                .height(8.dp)
                                 .clip(CircleShape)
-                                .clickable(onClickLabel = dotDesc) {
-                                    scope.launch { pagerState.animateScrollToPage(index) }
-                                }
-                                .semantics { contentDescription = dotDesc },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(if (isCurrent) 10.dp else 8.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (isCurrent) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.outlineVariant
-                                    )
-                            )
-                        }
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TextButton(
-                        onClick = {
-                            scope.launch {
-                                val prev = (pagerState.currentPage - 1).coerceAtLeast(0)
-                                pagerState.animateScrollToPage(prev)
-                            }
-                        },
-                        enabled = pagerState.currentPage > 0,
-                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                    ) {
-                        Text(stringResource(R.string.previous_step))
-                    }
-
-                    val isLast = pagerState.currentPage == 2
-                    Button(
-                        onClick = {
-                            if (isLast) {
-                                onDismiss()
-                            } else {
-                                scope.launch {
-                                    val next = (pagerState.currentPage + 1).coerceAtMost(2)
-                                    pagerState.animateScrollToPage(next)
-                                }
-                            }
-                        },
-                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
-                    ) {
-                        Text(
-                            stringResource(
-                                if (isLast) R.string.camera_setup_got_it else R.string.next_step
-                            )
+                                .background(
+                                    if (isCurrent) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.outlineVariant
+                                )
                         )
                     }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = {
+                        scope.launch {
+                            val prev = (pagerState.currentPage - 1).coerceAtLeast(0)
+                            if (reducedMotion) pagerState.scrollToPage(prev)
+                            else pagerState.animateScrollToPage(prev)
+                        }
+                    },
+                    enabled = pagerState.currentPage > 0,
+                    shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    Text(stringResource(R.string.previous_step))
+                }
+
+                val isLast = pagerState.currentPage == 2
+                Button(
+                    onClick = {
+                        if (isLast) {
+                            onDismiss()
+                        } else {
+                            scope.launch {
+                                val next = (pagerState.currentPage + 1).coerceAtMost(2)
+                                if (reducedMotion) pagerState.scrollToPage(next)
+                                else pagerState.animateScrollToPage(next)
+                            }
+                        }
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        stringResource(
+                            if (isLast) R.string.camera_setup_got_it else R.string.next_step
+                        )
+                    )
                 }
             }
         }

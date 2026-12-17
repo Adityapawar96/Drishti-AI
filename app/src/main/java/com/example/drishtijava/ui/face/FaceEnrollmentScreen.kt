@@ -8,6 +8,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.Preview as CameraXPreview
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -26,15 +28,15 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -61,6 +63,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -70,11 +73,16 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.drishtijava.R
 import com.example.drishtijava.ui.components.DrishtiOutlinedButton
+import com.example.drishtijava.ui.components.FloatingCircleIconButton
+import com.example.drishtijava.ui.components.FloatingPillSurface
 import com.example.drishtijava.ui.theme.BrandCyan
+import com.example.drishtijava.ui.theme.ComponentShapes
 import com.example.drishtijava.ui.theme.DrishtiTheme
 import com.example.drishtijava.ui.theme.LocalDrishtiSpacing
+import com.example.drishtijava.ui.theme.rememberReducedMotion
 import kotlin.math.min
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FaceEnrollmentScreen(
     uiState: FaceEnrollmentUiState,
@@ -87,6 +95,7 @@ fun FaceEnrollmentScreen(
     val isInspection = LocalInspectionMode.current
     val haptics = LocalHapticFeedback.current
     val spacing = LocalDrishtiSpacing.current
+    val reducedMotion = rememberReducedMotion()
     var previewViewRef by remember { mutableStateOf<PreviewView?>(null) }
 
     LaunchedEffect(uiState.currentPose, uiState.currentPoseSamples) {
@@ -178,28 +187,36 @@ fun FaceEnrollmentScreen(
                 horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ElevatedCard(
-                    modifier = Modifier.weight(1f),
-                    colors = CardDefaults.elevatedCardColors(
-                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
-                    )
+                FloatingPillSurface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = spacing.buttonHeight),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f)
                 ) {
-                    Text(
-                        text = if (uiState.personName.isBlank()) {
-                            stringResource(R.string.add_known_person_title)
-                        } else {
-                            stringResource(R.string.enrolling_person, uiState.personName)
-                        },
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier
-                            .padding(spacing.lg)
-                            .semantics { heading() }
-                    )
+                    Box(
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Text(
+                            text = if (uiState.personName.isBlank()) {
+                                stringResource(R.string.add_known_person_title)
+                            } else {
+                                stringResource(R.string.enrolling_person, uiState.personName)
+                            },
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                    }
                 }
 
                 val cancelDesc = stringResource(R.string.cancel_enrollment)
-                FilledTonalIconButton(
+                FloatingCircleIconButton(
                     onClick = onCancel,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
                         .size(spacing.buttonHeight)
                         .semantics { contentDescription = cancelDesc }
@@ -208,14 +225,14 @@ fun FaceEnrollmentScreen(
                 }
             }
 
-            ElevatedCard(
-                shape = MaterialTheme.shapes.large,
+            Surface(
+                shape = ComponentShapes.ControlDockShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f),
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                shadowElevation = 6.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = spacing.maxContentWidth),
-                colors = CardDefaults.elevatedCardColors(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
-                )
+                    .widthIn(max = spacing.maxContentWidth)
             ) {
                 Column(
                     modifier = Modifier
@@ -228,11 +245,18 @@ fun FaceEnrollmentScreen(
                             currentPose = uiState.currentPose,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        val totalSamples = uiState.samplesPerPose * 3
+                        val totalSamples = (uiState.samplesPerPose * 3).coerceAtLeast(1)
                         val completedSamples =
                             uiState.currentPose * uiState.samplesPerPose + uiState.currentPoseSamples
-                        LinearProgressIndicator(
-                            progress = { completedSamples / totalSamples.toFloat() },
+                        val targetProgress = (completedSamples / totalSamples.toFloat()).coerceIn(0f, 1f)
+                        val animatedProgress by animateFloatAsState(
+                            targetValue = targetProgress,
+                            animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                            label = "enrollmentProgress"
+                        )
+                        LinearWavyProgressIndicator(
+                            progress = { if (reducedMotion) targetProgress else animatedProgress },
+                            waveSpeed = if (reducedMotion) 0.dp else 16.dp,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -246,7 +270,7 @@ fun FaceEnrollmentScreen(
                     Button(
                         onClick = startCapture,
                         enabled = uiState.modelReady && !uiState.scanning,
-                        shape = MaterialTheme.shapes.medium,
+                        shapes = ButtonDefaults.shapes(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = spacing.buttonHeight)
@@ -276,23 +300,34 @@ private fun PoseStepperRow(
     )
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         labels.forEachIndexed { index, label ->
             val completed = index < currentPose
             val active = index == currentPose
-            val bg = when {
-                completed -> MaterialTheme.colorScheme.primaryContainer
-                active -> MaterialTheme.colorScheme.secondaryContainer
-                else -> MaterialTheme.colorScheme.surfaceContainer
-            }
-            val fg = when {
-                completed -> MaterialTheme.colorScheme.onPrimaryContainer
-                active -> MaterialTheme.colorScheme.onSecondaryContainer
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            val bg by animateColorAsState(
+                targetValue = when {
+                    completed -> MaterialTheme.colorScheme.primaryContainer
+                    active -> MaterialTheme.colorScheme.secondaryContainer
+                    else -> MaterialTheme.colorScheme.surfaceContainer
+                },
+                label = "poseStepBg"
+            )
+            val fg by animateColorAsState(
+                targetValue = when {
+                    completed -> MaterialTheme.colorScheme.onPrimaryContainer
+                    active -> MaterialTheme.colorScheme.onSecondaryContainer
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                label = "poseStepFg"
+            )
+            val pillShape = when (index) {
+                0 -> RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 6.dp, bottomEnd = 6.dp)
+                labels.lastIndex -> RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 20.dp, bottomEnd = 20.dp)
+                else -> RoundedCornerShape(6.dp)
             }
             Surface(
-                shape = MaterialTheme.shapes.small,
+                shape = pillShape,
                 color = bg,
                 contentColor = fg,
                 modifier = Modifier.weight(1f)
@@ -314,6 +349,7 @@ private fun PoseStepperRow(
                     Text(
                         text = label,
                         style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (active || completed) FontWeight.Bold else FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

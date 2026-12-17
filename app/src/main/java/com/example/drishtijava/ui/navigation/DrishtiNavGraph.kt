@@ -1,6 +1,14 @@
 package com.example.drishtijava.ui.navigation
 
 import android.net.Uri
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -23,6 +31,7 @@ import com.example.drishtijava.ui.haptics.HapticTestScreen
 import com.example.drishtijava.ui.haptics.HapticTestViewModel
 import com.example.drishtijava.ui.settings.SettingsScreen
 import com.example.drishtijava.ui.settings.SettingsViewModel
+import com.example.drishtijava.ui.theme.rememberReducedMotion
 
 object DrishtiRoutes {
     const val CAMERA = "camera"
@@ -36,6 +45,7 @@ object DrishtiRoutes {
         "face_enrollment/${Uri.encode(personName)}"
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DrishtiNavGraph(
     cameraViewModel: CameraViewModel,
@@ -47,9 +57,30 @@ fun DrishtiNavGraph(
     onOpenAppSettings: () -> Unit,
     navController: NavHostController = rememberNavController()
 ) {
+    val reducedMotion = rememberReducedMotion()
+    val motionScheme = MaterialTheme.motionScheme
+    val effectsSpec = motionScheme.fastEffectsSpec<Float>()
+    val spatialSpec = motionScheme.fastSpatialSpec<Float>()
+
     NavHost(
         navController = navController,
-        startDestination = DrishtiRoutes.CAMERA
+        startDestination = DrishtiRoutes.CAMERA,
+        enterTransition = {
+            if (reducedMotion) EnterTransition.None
+            else scaleIn(spatialSpec, initialScale = 0.94f) + fadeIn(effectsSpec)
+        },
+        exitTransition = {
+            if (reducedMotion) ExitTransition.None
+            else scaleOut(spatialSpec, targetScale = 0.96f) + fadeOut(effectsSpec)
+        },
+        popEnterTransition = {
+            if (reducedMotion) EnterTransition.None
+            else scaleIn(spatialSpec, initialScale = 0.96f) + fadeIn(effectsSpec)
+        },
+        popExitTransition = {
+            if (reducedMotion) ExitTransition.None
+            else scaleOut(spatialSpec, targetScale = 0.94f) + fadeOut(effectsSpec)
+        }
     ) {
         composable(DrishtiRoutes.CAMERA) {
             val uiState by cameraViewModel.uiState.collectAsStateWithLifecycle()
